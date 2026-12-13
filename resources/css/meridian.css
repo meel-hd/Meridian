@@ -895,24 +895,42 @@ body {
 }
 .mi-admin-layout {
     display: grid;
-    grid-template-columns: 170px minmax(0, 1fr);
-    gap: 16px;
+    grid-template-columns: minmax(170px, 200px) minmax(0, 1fr);
+    gap: 24px;
     align-items: start;
 }
 .mi-admin-nav {
     display: grid;
     gap: 4px;
+}
+.mi-admin-nav-desktop {
     position: sticky;
     top: 16px;
 }
 .mi-admin-nav a {
+    display: flex;
+    align-items: center;
+    min-height: 40px;
     color: var(--mi-muted);
-    padding: 5px 9px;
-    border-radius: 999px;
+    padding: 7px 12px;
+    border-radius: 12px;
 }
 .mi-admin-nav a:hover {
     background: var(--mi-accent-pale);
     color: var(--mi-accent);
+}
+.mi-admin-nav a[aria-current='page'] {
+    background: var(--mi-soft);
+    color: var(--mi-ink);
+    font-weight: 650;
+}
+.mi-admin-nav a:focus-visible,
+.mi-admin-switcher summary:focus-visible {
+    outline: 2px solid var(--mi-ink);
+    outline-offset: 2px;
+}
+.mi-admin-switcher {
+    display: none;
 }
 .mi-admin-facts,
 .mi-health-cards {
@@ -1199,13 +1217,52 @@ body {
     .mi-form-layout {
         gap: 6px;
     }
-    .mi-admin-nav {
-        position: static;
-        display: flex;
-        flex-wrap: wrap;
+    .mi-admin-layout {
+        gap: 16px;
     }
-    .mi-admin-nav a {
+    .mi-admin-nav-desktop {
+        display: none;
+    }
+    .mi-admin-switcher {
+        display: block;
+        min-width: 0;
+        border-radius: 16px;
+        background: var(--mi-soft);
+    }
+    .mi-admin-switcher summary {
+        display: flex;
+        min-height: 48px;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 8px 14px;
+        border-radius: 16px;
+        color: var(--mi-muted);
+        cursor: pointer;
         font-size: 13px;
+        list-style: none;
+    }
+    .mi-admin-switcher summary::-webkit-details-marker {
+        display: none;
+    }
+    .mi-admin-switcher summary strong {
+        margin-inline-start: 6px;
+        color: var(--mi-ink);
+    }
+    .mi-admin-switcher summary svg {
+        flex: none;
+    }
+    .mi-admin-switcher[open] summary svg {
+        transform: rotate(180deg);
+    }
+    .mi-admin-switcher .mi-admin-nav {
+        padding: 0 7px 7px;
+    }
+    .mi-admin-switcher a {
+        min-height: 44px;
+    }
+    .mi-admin-switcher a[aria-current='page'] {
+        background: var(--mi-accent-pale);
     }
 }
 @media (prefers-reduced-motion: reduce) {

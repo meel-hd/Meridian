@@ -49,19 +49,35 @@ assert "/models/1" in run("/sitemaps/0.xml")[0]
 assert getjson("/api/v1/search?q=Cedar&format=gguf")["results"][0]["name"]=="Cedar 8B"
 assert getjson("/api/v1/models/1/revisions")["results"][0]["revision"].endswith("4567")
 assert getjson("/api/v1/models/1/torrents")["results"]==[]
-assert run("/admin",want=(302,303))[1]["location"].endswith("/admin/login")
+assert urlsplit(run("/admin",want=(302,303))[1]["location"]).path == "/admin/login"
+assert urlsplit(run("/admin?section=pending",want=(302,303))[1]["location"]).path == "/admin/login"
 run("/torrents/1.torrent",want=404)
 run("/admin/actions",{"action":"approve","id":"1"},want=(302,303,403,419))
 token=csrf(run("/admin/login")[0])
 assert run("/admin/login",{"_token":token,"username":"smoke-admin","password":os.environ["SMOKE_ADMIN_PASSWORD"]},want=(302,303))[1]["location"].endswith("/admin")
-admin=run("/admin")[0]
-assert "Cedar test torrent" in admin
-token=csrf(admin)
-run("/admin/actions",{"_token":token,"action":"approve","id":"1"},want=(302,303))
+sections=("overview","providers","jobs","pending","published","reports","models","audit")
+def admin_panel(path,expected):
+    html=run(path)[0]
+    panels=re.findall(r'<section id="([^"]+)" class="mi-content-panel" aria-labelledby="admin-section-heading"',html)
+    assert panels==[expected], (path,panels)
+    return html
+
+overview=admin_panel("/admin","overview")
+assert "Cedar test torrent" not in overview
+admin_panel("/admin?section=unknown","overview")
+for section in sections:
+    admin_panel("/admin?section="+section,section)
+pending=admin_panel("/admin?section=pending","pending")
+assert "Cedar test torrent" in pending
+token=csrf(pending)
+assert run("/admin/actions",{"_token":token,"action":"approve","id":"1"},want=(302,303))[1]["location"].endswith("/admin?section=pending")
+assert "Cedar test torrent" not in admin_panel("/admin?section=pending","pending")
 assert getjson("/api/v1/models/1/torrents")["results"][0]["state"]=="approved"
 assert "application/x-bittorrent" in run("/torrents/1.torrent")[1]["Content-Type"]
-token=csrf(run("/admin")[0])
-run("/admin/actions",{"_token":token,"action":"remove","id":"1"},want=(302,303))
+published=admin_panel("/admin?section=published","published")
+assert "Cedar test torrent" in published
+token=csrf(published)
+assert run("/admin/actions",{"_token":token,"action":"remove","id":"1"},want=(302,303))[1]["location"].endswith("/admin?section=published")
 assert getjson("/api/v1/models/1/torrents")["results"]==[]
 run("/torrents/1.torrent",want=404)
 token=csrf(run("/admin")[0])

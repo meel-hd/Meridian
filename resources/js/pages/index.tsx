@@ -1,4 +1,5 @@
 import '../../css/meridian.css';
+import { Link } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import MeridianDocs from '../components/MeridianDocs';
@@ -74,7 +75,19 @@ type AdminRow = {
     license?: string;
     evidence?: string;
 };
+const adminSections = [
+    ['overview', 'Overview'],
+    ['providers', 'Providers and schedules'],
+    ['jobs', 'Indexing jobs'],
+    ['pending', 'Pending submissions'],
+    ['published', 'Published torrents'],
+    ['reports', 'Reports'],
+    ['models', 'Model metadata'],
+    ['audit', 'Audit log'],
+] as const;
+type AdminSection = (typeof adminSections)[number][0];
 type AdminData = {
+    section?: AdminSection;
     counts?: Record<string, number>;
     health?: { database?: string; scheduler?: string; memory?: string | null };
     providers?: AdminRow[];
@@ -1491,16 +1504,24 @@ function AdminHealth({ health }: { health: NonNullable<AdminData['health']> }) {
         </dl>
     );
 }
+function AdminSectionLinks({ activeSection }: { activeSection: AdminSection }) {
+    return adminSections.map(([key, label]) => (
+        <Link
+            key={key}
+            href={key === 'overview' ? '/admin' : '/admin?section=' + key}
+            aria-current={key === activeSection ? 'page' : undefined}
+            onSuccess={() => {
+                requestAnimationFrame(() => document.getElementById('admin-section-heading')?.focus());
+            }}
+        >
+            {label}
+        </Link>
+    ));
+}
 function Admin({ admin = {}, csrfToken, ...p }: Props) {
-    const groups: [string, string, AdminRow[] | undefined][] = [
-        ['providers', 'Providers and schedules', admin.providers],
-        ['jobs', 'Indexing jobs', admin.jobs],
-        ['pending', 'Pending submissions', admin.pending],
-        ['published', 'Published torrents', admin.published],
-        ['reports', 'Reports', admin.reports],
-        ['models', 'Model metadata', admin.models],
-        ['audit', 'Audit log', admin.audit],
-    ];
+    const activeSection = admin.section ?? 'overview';
+    const selectedGroup = adminSections.find(([key]) => key === activeSection) ?? adminSections[0];
+    const visibleGroups = selectedGroup[0] === 'overview' ? [] : [[...selectedGroup, admin[selectedGroup[0]]] as const];
     return (
         <div className="mi-shell mi-page">
             <div className="mi-detail-hero">
@@ -1517,27 +1538,48 @@ function Admin({ admin = {}, csrfToken, ...p }: Props) {
             </div>
             <Alert {...p} />
             <div className="mi-admin-layout">
-                <nav className="mi-admin-nav" aria-label="Admin sections">
-                    <a href="#overview">Overview</a>
-                    {groups.map(([key, label]) => (
-                        <a href={'#' + key} key={key}>
-                            {label}
-                        </a>
-                    ))}
+                <nav className="mi-admin-nav mi-admin-nav-desktop" aria-label="Admin sections">
+                    <AdminSectionLinks activeSection={activeSection} />
                 </nav>
-                <div>
-                    <section id="overview" className="mi-content-panel">
-                        <h2>Overview</h2>
-                        <dl className="mi-admin-facts">
-                            {Object.entries(admin.counts ?? {}).map(([l, v]) => (
-                                <Fact key={l} label={l.replaceAll('_', ' ')} value={short(v)} />
-                            ))}
-                        </dl>
-                        {admin.health ? <AdminHealth health={admin.health} /> : <p>Health metrics aren’t available.</p>}
-                    </section>
-                    {groups.map(([key, label, items]) => (
-                        <section id={key} className="mi-content-panel" key={key}>
-                            <h2>{label}</h2>
+                <details className="mi-admin-switcher" key={activeSection}>
+                    <summary>
+                        <span>
+                            Section <strong>{selectedGroup[1]}</strong>
+                        </span>
+                        <Icon name="down" size={16} />
+                    </summary>
+                    <nav className="mi-admin-nav" aria-label="Admin sections">
+                        <AdminSectionLinks activeSection={activeSection} />
+                    </nav>
+                </details>
+                <div className="mi-admin-content">
+                    {activeSection === 'overview' && (
+                        <section id="overview" className="mi-content-panel" aria-labelledby="admin-section-heading">
+                            <h2 id="admin-section-heading" tabIndex={-1}>
+                                Overview
+                            </h2>
+                            <dl className="mi-admin-facts">
+                                {Object.entries(admin.counts ?? {}).map(([l, v]) => (
+                                    <Fact key={l} label={l.replaceAll('_', ' ')} value={short(v)} />
+                                ))}
+                            </dl>
+                            {admin.health ? (
+                                <AdminHealth health={admin.health} />
+                            ) : (
+                                <p>Health metrics aren’t available.</p>
+                            )}
+                        </section>
+                    )}
+                    {visibleGroups.map(([key, label, items]) => (
+                        <section
+                            id={key}
+                            className="mi-content-panel"
+                            key={key}
+                            aria-labelledby="admin-section-heading"
+                        >
+                            <h2 id="admin-section-heading" tabIndex={-1}>
+                                {label}
+                            </h2>
                             {key === 'providers' && (
                                 <form method="post" action="/admin/actions" className="mi-admin-action mi-add-source">
                                     <Csrf token={csrfToken} />
