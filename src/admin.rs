@@ -92,35 +92,79 @@ fn scheduler_label(providers: &[Value]) -> &'static str {
     }
 }
 
-pub async fn dashboard(_: Authenticated<User>) -> laravel::Result<Page> {
-    let pg = catalog::pool().map_err(fail)?;
-    async fn records(pg: &sqlx::PgPool, query: &str) -> Result<Vec<Value>, sqlx::Error> {
-        sqlx::query_scalar(query).fetch_all(pg).await
+const ADMIN_SECTIONS: &[&str] = &[
+    "overview",
+    "providers",
+    "jobs",
+    "pending",
+    "published",
+    "reports",
+    "models",
+    "audit",
+];
+
+fn admin_section(query: Option<&str>) -> &'static str {
+    url::form_urlencoded::parse(query.unwrap_or_default().as_bytes())
+        .find(|(key, _)| key == "section")
+        .and_then(|(_, value)| ADMIN_SECTIONS.iter().copied().find(|section| *section == value))
+        .unwrap_or("overview")
+}
+
+fn action_section(action: &str) -> &'static str {
+    match action {
+        "approve" | "reject" => "pending",
+        "remove" => "published",
+        "resolve_report" => "reports",
+        "retry" => "jobs",
+        "configure_provider" | "add_repository" => "providers",
+        "update_model" => "models",
+        _ => "overview",
     }
-    let (providers,pending,published,reports,audit,models,counts)=tokio::try_join!(
-        records(pg,"SELECT jsonb_build_object('id',provider,'name',provider,'frequency',frequency_seconds,'enabled',enabled,'due',enabled AND next_run_at<=now(),'status',CASE WHEN last_error IS NOT NULL THEN 'attention' WHEN enabled THEN 'enabled' ELSE 'paused' END,'detail',last_error,'created_at',last_success_at) FROM provider_state ORDER BY provider"),
-        records(pg,"SELECT jsonb_build_object('id',t.id::text,'title',t.name,'source_url',t.source_url,'license',t.license,'revision',r.revision,'state',t.state,'evidence',CASE WHEN t.metadata_matched THEN 'Names and sizes matched upstream metadata' ELSE 'No full names and sizes match confirmed' END,'created_at',t.created_at) FROM torrent_submissions t JOIN model_revisions r ON r.id=t.revision_id WHERE t.state='pending' ORDER BY t.id DESC LIMIT 100"),
-        records(pg,"SELECT jsonb_build_object('id',id::text,'title',name,'url',source_url,'state',state,'created_at',created_at) FROM torrent_submissions WHERE state='approved' ORDER BY id DESC LIMIT 100"),
-        records(pg,"SELECT jsonb_build_object('id',id::text,'title','Torrent #'||torrent_id,'reason',reason,'created_at',created_at) FROM torrent_reports WHERE NOT resolved ORDER BY id DESC LIMIT 100"),
-        records(pg,"SELECT jsonb_build_object('id',id::text,'title',action,'detail',target,'reason',reason,'created_at',created_at) FROM admin_audit ORDER BY id DESC LIMIT 100"),
-        records(pg,"SELECT jsonb_build_object('id',id::text,'title',name,'description',description,'license',license,'url','/models/'||id) FROM model_catalog ORDER BY id DESC LIMIT 30"),
-        sqlx::query_scalar::<_,Value>("SELECT jsonb_build_object('models',(SELECT greatest(reltuples,0)::bigint FROM pg_class WHERE oid='model_catalog'::regclass),'pending',(SELECT count(*) FROM torrent_submissions WHERE state='pending'),'reports',(SELECT count(*) FROM torrent_reports WHERE NOT resolved),'providers',(SELECT count(*) FROM provider_state WHERE enabled))").fetch_one(pg)
-    ).map_err(fail)?;
-    let jobs: Vec<_> = providers
-        .iter()
-        .filter(|row| row["status"] == "attention")
-        .cloned()
-        .collect();
-    let scheduler = scheduler_label(&providers);
-    let memory = tokio::fs::read_to_string("/proc/self/status")
-        .await
-        .ok()
-        .and_then(|status| resident_memory_label(&status));
-    Ok(page(
-        "admin",
-        "Administration",
-        json!({"admin":{"providers":providers,"jobs":jobs,"pending":pending,"published":published,"reports":reports,"audit":audit,"models":models,"counts":counts,"health":{"database":"Healthy","scheduler":scheduler,"memory":memory}}}),
-    ))
+}
+
+pub async fn dashboard(_: Authenticated<User>, request: Request) -> laravel::Result<Page> {
+    let section = admin_section(request.uri().query());
+    let pg = catalog::pool().map_err(fail)?;
+    let admin = if section == "overview" {
+        let (counts, providers) = tokio::try_join!(
+            sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('models',(SELECT greatest(reltuples,0)::bigint FROM pg_class WHERE oid='model_catalog'::regclass),'pending',(SELECT count(*) FROM torrent_submissions WHERE state='pending'),'reports',(SELECT count(*) FROM torrent_reports WHERE NOT resolved),'providers',(SELECT count(*) FROM provider_state WHERE enabled))").fetch_one(pg),
+            sqlx::query_scalar::<_, Value>("SELECT jsonb_build_object('enabled',enabled,'due',enabled AND next_run_at<=now()) FROM provider_state").fetch_all(pg)
+        ).map_err(fail)?;
+        let scheduler = scheduler_label(&providers);
+        let memory = tokio::fs::read_to_string("/proc/self/status")
+            .await
+            .ok()
+            .and_then(|status| resident_memory_label(&status));
+        json!({"section": section, "counts": counts, "health": {"database": "Healthy", "scheduler": scheduler, "memory": memory}})
+    } else {
+        let query = match section {
+            "providers" | "jobs" => {
+                "SELECT jsonb_build_object('id',provider,'name',provider,'frequency',frequency_seconds,'enabled',enabled,'due',enabled AND next_run_at<=now(),'status',CASE WHEN last_error IS NOT NULL THEN 'attention' WHEN enabled THEN 'enabled' ELSE 'paused' END,'detail',last_error,'created_at',last_success_at) FROM provider_state ORDER BY provider"
+            }
+            "pending" => {
+                "SELECT jsonb_build_object('id',t.id::text,'title',t.name,'source_url',t.source_url,'license',t.license,'revision',r.revision,'state',t.state,'evidence',CASE WHEN t.metadata_matched THEN 'Names and sizes matched upstream metadata' ELSE 'No full names and sizes match confirmed' END,'created_at',t.created_at) FROM torrent_submissions t JOIN model_revisions r ON r.id=t.revision_id WHERE t.state='pending' ORDER BY t.id DESC LIMIT 100"
+            }
+            "published" => {
+                "SELECT jsonb_build_object('id',id::text,'title',name,'url',source_url,'state',state,'created_at',created_at) FROM torrent_submissions WHERE state='approved' ORDER BY id DESC LIMIT 100"
+            }
+            "reports" => {
+                "SELECT jsonb_build_object('id',id::text,'title','Torrent #'||torrent_id,'reason',reason,'created_at',created_at) FROM torrent_reports WHERE NOT resolved ORDER BY id DESC LIMIT 100"
+            }
+            "models" => {
+                "SELECT jsonb_build_object('id',id::text,'title',name,'description',description,'license',license,'url','/models/'||id) FROM model_catalog ORDER BY id DESC LIMIT 30"
+            }
+            "audit" => {
+                "SELECT jsonb_build_object('id',id::text,'title',action,'detail',target,'reason',reason,'created_at',created_at) FROM admin_audit ORDER BY id DESC LIMIT 100"
+            }
+            _ => unreachable!("admin sections are allowlisted"),
+        };
+        let mut records: Vec<Value> = sqlx::query_scalar(query).fetch_all(pg).await.map_err(fail)?;
+        if section == "jobs" {
+            records.retain(|row| row["status"] == "attention");
+        }
+        json!({"section": section, (section): records})
+    };
+    Ok(page("admin", "Administration", json!({"admin": admin})))
 }
 
 #[laravel::input]
@@ -154,13 +198,14 @@ fn number(s: &str) -> laravel::Result<i64> {
 pub async fn action(Authenticated(user): Authenticated<User>, Valid(form): Valid<Action>) -> laravel::Result<Redirect> {
     let pg = catalog::pool().map_err(fail)?;
     let mut tx = pg.begin().await.map_err(fail)?;
+    let section = action_section(&form.action);
     let n=match form.action.as_str() {
         "approve"|"reject"|"remove"=>{
             let id=number(&form.id)?;
             let state=match form.action.as_str(){"approve"=>"approved","reject"=>"rejected",_=>"removed"};
             let row=sqlx::query_as::<_,(i64,Option<String>,String)>("SELECT model_id,license,state FROM torrent_submissions WHERE id=$1 FOR UPDATE").bind(id).fetch_optional(&mut *tx).await.map_err(fail)?.ok_or_else(||laravel::abort(404))?;
             if state=="approved" && (!row.1.as_deref().is_some_and(catalog::redistributable)||row.2!="pending"){
-                return Ok(Redirect::to("/admin").with("error","Approval requires a pending torrent with a supported redistribution license."));
+                return Ok(Redirect::to("/admin?section=pending").with("error","Approval requires a pending torrent with a supported redistribution license."));
             }
             if state=="rejected" && row.2!="pending" || state=="removed" && row.2!="approved" {return Err(laravel::abort(409));}
             sqlx::query("SELECT id FROM model_catalog WHERE id=$1 FOR UPDATE").bind(row.0).execute(&mut *tx).await.map_err(fail)?;
@@ -199,12 +244,36 @@ pub async fn action(Authenticated(user): Authenticated<User>, Valid(form): Valid
         .await
         .map_err(fail)?;
     tx.commit().await.map_err(fail)?;
-    Ok(Redirect::to("/admin").with("notice", "Change saved."))
+    Ok(Redirect::to("/admin")
+        .with_query([("section", section)])
+        .with("notice", "Change saved."))
 }
 
 #[cfg(test)]
-mod health_tests {
+mod tests {
     use super::*;
+
+    #[test]
+    fn section_selection_defaults_to_overview_and_allowlists_keys() {
+        assert_eq!(admin_section(None), "overview");
+        assert_eq!(admin_section(Some("section=invalid")), "overview");
+        assert_eq!(admin_section(Some("section=https%3A%2F%2Fexample.org")), "overview");
+        for section in ADMIN_SECTIONS {
+            assert_eq!(admin_section(Some(&format!("section={section}"))), *section);
+        }
+    }
+
+    #[test]
+    fn actions_return_to_their_own_section() {
+        assert_eq!(action_section("approve"), "pending");
+        assert_eq!(action_section("reject"), "pending");
+        assert_eq!(action_section("remove"), "published");
+        assert_eq!(action_section("resolve_report"), "reports");
+        assert_eq!(action_section("retry"), "jobs");
+        assert_eq!(action_section("configure_provider"), "providers");
+        assert_eq!(action_section("add_repository"), "providers");
+        assert_eq!(action_section("update_model"), "models");
+    }
 
     #[test]
     fn memory_uses_resident_usage_and_does_not_guess() {
