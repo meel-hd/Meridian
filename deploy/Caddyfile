@@ -5,7 +5,7 @@
 	}
 }
 
-{$APP_DOMAIN} {
+{$CADDY_SITE_ADDRESS} {
 	encode zstd gzip
 	header {
 		-Server
@@ -23,6 +23,9 @@
 
 	reverse_proxy app:8000 {
 		health_uri /healthz
+		health_headers {
+			Host {$APP_DOMAIN}
+		}
 		health_interval 15s
 		health_timeout 3s
 		transport http {

@@ -4,6 +4,7 @@ case "${MODEL_INDEX_DB_PASSWORD:?Supply a randomly generated database password}"
   *[!0-9a-fA-F]*) echo 'MODEL_INDEX_DB_PASSWORD must be hexadecimal.' >&2; exit 1 ;;
 esac
 if [ "${#MODEL_INDEX_DB_PASSWORD}" -lt 32 ]; then echo 'MODEL_INDEX_DB_PASSWORD must have at least 32 hex digits.' >&2; exit 1; fi
+if [ "${1:-}" = --check-only ]; then exit 0; fi
 # Import the password through psql's environment instead of its process arguments.
 psql -X --set ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname model_index <<'SQL'
 \getenv app_password MODEL_INDEX_DB_PASSWORD
