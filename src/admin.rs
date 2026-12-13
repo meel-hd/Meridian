@@ -202,14 +202,16 @@ pub async fn action(Authenticated(user): Authenticated<User>, Valid(form): Valid
     Ok(Redirect::to("/admin").with("notice", "Change saved."))
 }
 
-
 #[cfg(test)]
 mod health_tests {
     use super::*;
 
     #[test]
     fn memory_uses_resident_usage_and_does_not_guess() {
-        assert_eq!(resident_memory_label("VmSize: 99001 kB\nVmRSS: 80078 kB\n").as_deref(), Some("82 MB"));
+        assert_eq!(
+            resident_memory_label("VmSize: 99001 kB\nVmRSS: 80078 kB\n").as_deref(),
+            Some("82 MB")
+        );
         assert_eq!(resident_memory_label("VmSize: 99001 kB\n"), None);
         assert_eq!(resident_memory_label("VmRSS: 82 MB\n"), None);
     }

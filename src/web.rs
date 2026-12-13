@@ -37,7 +37,11 @@ fn public_link(value: &str, github_only: bool) -> Option<String> {
 
 fn public_links() -> Value {
     let mut result = serde_json::Map::new();
-    for (prop, env_name) in [("donate", "DONATE_URL"), ("sponsor", "SPONSOR_URL"), ("github", "GITHUB_URL")] {
+    for (prop, env_name) in [
+        ("donate", "DONATE_URL"),
+        ("sponsor", "SPONSOR_URL"),
+        ("github", "GITHUB_URL"),
+    ] {
         if let Ok(raw) = std::env::var(env_name)
             && let Some(link) = public_link(&raw, prop == "github")
         {
@@ -474,7 +478,6 @@ pub async fn sitemap_page(Params(file): Params<String>) -> laravel::Result<Respo
     }
     Ok(([(laravel::http::header::CONTENT_TYPE,"application/xml; charset=utf-8")],format!(r#"<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{items}</urlset>"#)).into_response())
 }
-
 
 #[cfg(test)]
 mod public_link_tests {
