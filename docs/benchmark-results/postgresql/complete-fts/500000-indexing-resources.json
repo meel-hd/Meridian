@@ -1,0 +1,1 @@
+{"samples": 196, "elapsed_s": 21.304852208999932, "observed_cpu_seconds": 20.78, "observed_avg_cpu_cores": 0.9753646632301812, "postgres_peak_pss_kib": 323677, "notes": "Sampled process tree. CPU for backends that start/exit between samples can be missed. PSS excludes kernel page cache, HTTP app, Caddy, and load client."}

@@ -1,0 +1,46 @@
+[package]
+name = "model-index"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+publish = false
+
+# Keep `app` as the library name when renaming the package.
+[lib]
+name = "app"
+
+[dependencies]
+laravel-rust = { version = "=0.3.0", features = ["database-postgres"] }
+mimalloc = "0.1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "io-util", "macros", "signal", "time", "net"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+
+# Line tables keep panic and backtrace locations while making builds faster and binaries smaller.
+chrono = { version = "0.4", features = ["serde"] }
+model_index_search = { path = "crates/search" }
+model-index-providers = { path = "crates/providers" }
+model-index-torrent = { path = "crates/torrent" }
+sqlx = { version = "0.8", default-features = false, features = [
+    "postgres",
+    "runtime-tokio-rustls",
+    "macros",
+    "migrate",
+    "json",
+    "chrono",
+] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+url = "2"
+sha2 = "0.10"
+anyhow = "1"
+bcrypt = "0.17"
+serde_urlencoded = "0.7"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

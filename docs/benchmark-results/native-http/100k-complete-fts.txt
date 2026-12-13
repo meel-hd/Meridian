@@ -1,0 +1,13 @@
+startup_ms=186
+{
+  "requests": 80,
+  "concurrency": 4,
+  "seconds": 10.447635064999986,
+  "rps": 7.657235297967417,
+  "p50_ms": 386.91259699999137,
+  "p95_ms": 1543.8731899999993,
+  "p99_ms": 1721.780143999922,
+  "cache": "first-page application cache not used (limit 25)"
+}
+web_idle_Rss:               61928 kB
+web_idle_Pss:               43038 kB

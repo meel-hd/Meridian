@@ -1,0 +1,200 @@
+name: model-index
+
+x-app-environment: &app-environment
+    APP_ENV: production
+    APP_NAME: ${APP_NAME:-Meridian}
+    APP_DEBUG: 'false'
+    APP_KEY: ${APP_KEY:?Set APP_KEY in .env}
+    APP_URL: ${APP_URL:?Set APP_URL in .env}
+    DATABASE_URL: postgres://model_index:${MODEL_INDEX_DB_PASSWORD:?Set MODEL_INDEX_DB_PASSWORD in .env}@db:5432/model_index
+    DB_CONNECTION: postgres
+    SERVER_HOST: 0.0.0.0
+    SERVER_PORT: '8000'
+    RUST_LOG: ${RUST_LOG:-info}
+    LOG_CHANNEL: stderr
+    LOG_FORMAT: json
+    SERVER_MAX_CONNECTIONS: ${SERVER_MAX_CONNECTIONS:-512}
+    SERVER_SHUTDOWN_TIMEOUT: '20'
+    SESSION_SECURE_COOKIE: ${SESSION_SECURE_COOKIE:-true}
+    SESSION_DRIVER: database
+    CACHE_STORE: database
+
+x-app-common: &app-common
+    init: false # tini already runs as PID 1 in the image
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+        - /tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777
+        - /app/storage:rw,nosuid,nodev,noexec,size=8m,mode=0750,uid=10001,gid=10001
+    stop_grace_period: 30s
+    logging: &rotating-log
+        driver: json-file
+        options:
+            max-size: ${LOG_MAX_SIZE:-10m}
+            max-file: '${LOG_MAX_FILES:-3}'
+
+services:
+    db:
+        image: postgres:${POSTGRES_IMAGE_TAG:-17-bookworm}
+        restart: unless-stopped
+        security_opt: [no-new-privileges:true]
+        environment:
+            POSTGRES_USER: postgres
+            POSTGRES_DB: model_index
+            POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?Set POSTGRES_ADMIN_PASSWORD in .env}
+            POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --auth-local=peer
+            MODEL_INDEX_DB_PASSWORD: ${MODEL_INDEX_DB_PASSWORD:?Set MODEL_INDEX_DB_PASSWORD in .env}
+        command:
+            - postgres
+            - -c
+            - max_connections=${POSTGRES_MAX_CONNECTIONS:-32}
+            - -c
+            - shared_buffers=${POSTGRES_SHARED_BUFFERS:-96MB}
+            - -c
+            - work_mem=${POSTGRES_WORK_MEM:-2MB}
+            - -c
+            - maintenance_work_mem=${POSTGRES_MAINTENANCE_WORK_MEM:-32MB}
+            - -c
+            - max_parallel_workers_per_gather=0
+        volumes:
+            - db_data:/var/lib/postgresql/data
+            - ./deploy/postgres/10-bootstrap.sh:/docker-entrypoint-initdb.d/10-bootstrap.sh:ro
+        # TCP readiness excludes the temporary UNIX-socket-only initialization server.
+        healthcheck:
+            test: ['CMD-SHELL', 'pg_isready -q -h 127.0.0.1 -U postgres -d model_index']
+            interval: 5s
+            timeout: 3s
+            retries: 20
+        networks: [database]
+        mem_limit: ${DB_MEMORY_LIMIT:-384m}
+        cpus: ${DB_CPU_LIMIT:-1.0}
+        pids_limit: 96
+        logging: *rotating-log
+
+    migrate:
+        <<: *app-common
+        image: model-index-backend:${IMAGE_TAG:-local}
+        build: &backend-build
+            context: .
+            target: backend-runtime
+            args: &build-args
+                CARGO_BUILD_JOBS: ${CARGO_BUILD_JOBS:-1}
+                BUILD_INERTIA_SSR: ${INERTIA_SSR:-true}
+        command: ['db:migrate']
+        environment:
+            <<: *app-environment
+            DB_MAX_CONNECTIONS: '2'
+        depends_on:
+            db:
+                condition: service_healthy
+        networks: [database]
+        mem_limit: ${MIGRATION_MEMORY_LIMIT:-160m}
+        cpus: ${MIGRATION_CPU_LIMIT:-1.0}
+        pids_limit: 40
+
+    app:
+        <<: *app-common
+        image: model-index-web:${IMAGE_TAG:-local}
+        build:
+            context: .
+            target: web-runtime
+            args: *build-args
+        restart: unless-stopped
+        environment:
+            <<: *app-environment
+            DB_MAX_CONNECTIONS: ${APP_DB_MAX_CONNECTIONS:-8}
+            INERTIA_SSR: ${INERTIA_SSR:-true}
+            NODE_ENV: production
+            TRUSTED_REVERSE_PROXY: ${CADDY_FRONTEND_IP:-172.29.71.2}/32
+            TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+            TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+            LEGAL_CONTACT_EMAIL: ${LEGAL_CONTACT_EMAIL:-}
+            DONATE_URL: ${DONATE_URL:-}
+            SPONSOR_URL: ${SPONSOR_URL:-}
+            GITHUB_URL: ${GITHUB_URL:-}
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+        healthcheck:
+            test: ['CMD', '/usr/local/bin/app-health']
+            interval: 10s
+            timeout: 4s
+            retries: 10
+            start_period: 10s
+        networks: [frontend, database, egress]
+        mem_limit: ${APP_MEMORY_LIMIT:-256m}
+        cpus: ${APP_CPU_LIMIT:-1.0}
+        pids_limit: 100
+
+    worker:
+        <<: *app-common
+        image: model-index-backend:${IMAGE_TAG:-local}
+        build: *backend-build
+        restart: unless-stopped
+        command: ['index:work']
+        environment:
+            <<: *app-environment
+            DB_MAX_CONNECTIONS: ${WORKER_DB_MAX_CONNECTIONS:-3}
+            INDEX_WORKER_CONCURRENCY: ${INDEX_WORKER_CONCURRENCY:-1}
+            GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+            PUBLIC_TRACKER_SCRAPE_URL: ${PUBLIC_TRACKER_SCRAPE_URL:-}
+            RESOLVED_REPORT_RETENTION_DAYS: ${RESOLVED_REPORT_RETENTION_DAYS:-90}
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+        networks: [database, egress]
+        mem_limit: ${WORKER_MEMORY_LIMIT:-160m}
+        cpus: ${WORKER_CPU_LIMIT:-0.5}
+        pids_limit: 56
+
+    caddy:
+        image: caddy:${CADDY_IMAGE_TAG:-2.10-alpine}
+        restart: unless-stopped
+        read_only: true
+        cap_drop: [ALL]
+        cap_add: [NET_BIND_SERVICE]
+        security_opt: [no-new-privileges:true]
+        environment:
+            APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in .env}
+        ports:
+            - '${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80'
+            - '${HTTPS_BIND:-0.0.0.0}:${HTTPS_PORT:-443}:443'
+        volumes:
+            - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+            - caddy_data:/data
+            - caddy_config:/config
+        tmpfs:
+            - /tmp:rw,nosuid,nodev,noexec,size=4m,mode=1777
+        depends_on:
+            app:
+                condition: service_healthy
+        healthcheck:
+            test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8081/health']
+            interval: 15s
+            timeout: 4s
+            retries: 4
+        networks:
+            frontend:
+                ipv4_address: ${CADDY_FRONTEND_IP:-172.29.71.2}
+            edge: {}
+        mem_limit: ${CADDY_MEMORY_LIMIT:-80m}
+        cpus: ${CADDY_CPU_LIMIT:-0.5}
+        pids_limit: 32
+        logging: *rotating-log
+
+networks:
+    frontend:
+        internal: true
+        ipam:
+            config:
+                - subnet: ${FRONTEND_NETWORK_SUBNET:-172.29.71.0/24}
+    database:
+        internal: true
+    edge: {}
+    egress: {}
+
+volumes:
+    db_data: {}
+    caddy_data: {}
+    caddy_config: {}

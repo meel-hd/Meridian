@@ -1,0 +1,63 @@
+{
+  "cases": {
+    "autocomplete": {
+      "errors": 0,
+      "measured": 12,
+      "p50_ms": 1152.486378,
+      "p95_ms": 1363.057331,
+      "p99_ms": 1363.057331
+    },
+    "broad": {
+      "errors": 0,
+      "measured": 12,
+      "p50_ms": 3961.144481,
+      "p95_ms": 4436.071815,
+      "p99_ms": 4436.071815
+    },
+    "browse": {
+      "errors": 0,
+      "measured": 12,
+      "p50_ms": 3.771372,
+      "p95_ms": 16.374001,
+      "p99_ms": 16.374001
+    },
+    "filtered": {
+      "errors": 0,
+      "measured": 12,
+      "p50_ms": 916.926875,
+      "p95_ms": 1083.6738429999998,
+      "p99_ms": 1083.6738429999998
+    },
+    "specific": {
+      "errors": 0,
+      "measured": 12,
+      "p50_ms": 50.482499,
+      "p95_ms": 271.131197,
+      "p99_ms": 271.131197
+    },
+    "typo": {
+      "errors": 0,
+      "measured": 12,
+      "p50_ms": 198.207838,
+      "p95_ms": 561.9406409999999,
+      "p99_ms": 561.9406409999999
+    }
+  },
+  "clients": 4,
+  "concurrent_indexing_rows": 10592,
+  "concurrent_indexing_rows_s": 544.3979823341266,
+  "db_bytes": 960624307,
+  "errors": 0,
+  "first_db_connection_ms": 2.52563,
+  "indexing": true,
+  "latency_ms": {
+    "p50": 561.9406409999999,
+    "p95": 4205.825551,
+    "p99": 4436.071815
+  },
+  "records": 500000,
+  "requests": 72,
+  "requests_s": 3.701740325389553,
+  "scope": "SQLx-to-PostgreSQL catalog queries; excludes HTTP, rendering, and provider I/O",
+  "seconds": 19.450310846
+}
