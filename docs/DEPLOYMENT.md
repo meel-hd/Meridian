@@ -15,13 +15,22 @@ umask 077
 cp .env.example .env
 chmod 600 .env
 
-# Generate values locally and put them in .env; don't share this output.
-openssl rand -base64 32   # APP_KEY: add the base64: prefix
+# Generate the two independent database passwords; don't share the output.
 openssl rand -hex 32      # POSTGRES_ADMIN_PASSWORD
 openssl rand -hex 32      # MODEL_INDEX_DB_PASSWORD
 ```
 
 Set `APP_DOMAIN` to the bare public hostname and `APP_URL` to the corresponding HTTPS origin, with no trailing path. Configure a Turnstile widget for that hostname before opening anonymous submissions or reports, and set both Turnstile keys. Without both keys, public submission/report writes remain disabled. A GitHub API token is optional and should have the minimum scope needed for indexing the configured public sources. Do not put administrator passwords or real secrets in the repository or a Compose build argument.
+
+Check the database password format and generate the application key with Laravel after setting the two database passwords and the public URL. If `APP_KEY` is still empty, the placeholder below applies only to the disposable command container, not the deployed service:
+
+```sh
+APP_KEY=generate-only docker compose run --rm --no-deps -T --entrypoint sh db \
+  /docker-entrypoint-initdb.d/10-bootstrap.sh --check-only
+APP_KEY=generate-only docker compose run --build --rm --no-deps -T app key:generate --show
+```
+
+Copy the value as printed into `.env`, including its single `base64:` prefix. Do not use the placeholder or encode the output again. Use the hex password format above before starting PostgreSQL the first time: its bootstrap script only runs automatically on an empty database volume.
 
 Start, then inspect service state and the migration result:
 
@@ -54,7 +63,8 @@ There is no public registration or default administrator password. Open the admi
 Use a separate checkout or Compose project and separate test credentials. Before starting, set the following non-secret overrides in its `.env`:
 
 ```dotenv
-APP_DOMAIN=http://localhost
+APP_DOMAIN=localhost
+CADDY_SITE_ADDRESS=http://localhost
 APP_URL=http://localhost:8080
 HTTP_BIND=127.0.0.1
 HTTP_PORT=8080
@@ -63,7 +73,11 @@ HTTPS_PORT=8443
 SESSION_SECURE_COOKIE=false
 ```
 
-Never deploy these local-only overrides to a public host. Start the local stack, then run `./scripts/compose-smoke.sh`. That script checks readiness and anonymous routes. Submit only test metadata when verifying moderation; do not load synthetic records into the production catalog. The application should trust forwarded headers only from the Caddy address on the frontend network. If that private subnet overlaps an existing Docker network, set both `FRONTEND_NETWORK_SUBNET` and `CADDY_FRONTEND_IP` together. If adding an external proxy, validate the entire forwarding chain and preserve HTTPS outside the Compose network as well.
+Never deploy these local-only overrides to a public host. Start the local stack, then run `./scripts/compose-smoke.sh`. That script checks readiness and anonymous routes. Submit only test metadata when verifying moderation; do not load synthetic records into the production catalog. The application should trust forwarded headers only from the Caddy address on the frontend network. If that private subnet overlaps an existing Docker network, set `FRONTEND_NETWORK_SUBNET`, `FRONTEND_NETWORK_IP_RANGE`, and `CADDY_FRONTEND_IP` together. The allocation range and proxy address must both be within the subnet, with the proxy address outside the allocation range. If adding an external proxy, validate the entire forwarding chain and preserve HTTPS outside the Compose network as well.
+
+### Fresh-volume regression check
+
+On a Docker host, run `sh scripts/test-compose-deployment.sh` to build the images and check the initial migration, app readiness, and Caddy proxy with a non-localhost hostname. It binds to loopback, uses a temporary Compose project and database, and deletes only its own test volumes. It does not verify public DNS, certificates, or Turnstile.
 
 ## Backups and restore
 
@@ -93,6 +107,8 @@ The restore stops on error, restores transactionally, and refuses a target conta
    docker compose ps -a
    ```
    Single-instance app replacements can cause a short interruption. Roll back application images only if the updated schema remains compatible; otherwise restore to a separate database and validate it before cutover.
+   If adopting this release on an existing install, recreate the frontend network during a maintenance window so Docker picks up the new IP allocation range. Remove the temporary VPS-only health-check override if present, back up the database, and run `docker compose down` (never `down -v`) followed by `docker compose up -d --build`. An existing proxy IP outside the new allocation range can stay in `.env`.
+
 3. Use `docker compose stats --no-stream` (or `docker stats --no-stream` if your Compose version lacks the subcommand), container logs, the admin dashboard, and PostgreSQL metrics to tune based on actual workload. Inspect memory pressure, query latency during indexing, job lag, and disk growth. Current resource values are configurable initial limits, not measured requirements.
 4. Keep concurrency, database pools, and log rotation bounded. Increasing PostgreSQL work memory affects potentially many simultaneous operations, not just a single allocation.
 5. Docker's database network is private, but application egress remains available for approved providers and Turnstile. Do not treat Docker network isolation as SSRF protection: keep application host allowlists, public IP validation, and redirect controls in place. Where possible also apply a host/network policy allowing established provider endpoints and denying internal and metadata network destinations.

@@ -1,0 +1,31 @@
+name: Compose deployment
+
+on:
+    pull_request:
+        paths:
+            - '.github/workflows/deployment.yml'
+            - '.dockerignore'
+            - 'Dockerfile'
+            - 'compose.yaml'
+            - 'deploy/**'
+            - 'scripts/test-compose-deployment.sh'
+            - 'Cargo.lock'
+            - 'package-lock.json'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    smoke:
+        name: Fresh Compose startup
+        runs-on: ubuntu-latest
+        timeout-minutes: 35
+        steps:
+            - uses: actions/checkout@v7
+            - name: Build and smoke-test a disposable deployment
+              run: sh scripts/test-compose-deployment.sh
