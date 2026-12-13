@@ -846,16 +846,28 @@ body {
     font-size: 12px;
 }
 .mi-how {
+    display: grid;
+    gap: 12px;
+    padding: clamp(20px, 4vw, 26px);
     background: var(--mi-soft);
 }
 .mi-how h2 {
     font-size: 18px;
 }
 .mi-how ol {
-    padding-left: 22px;
+    padding-inline-start: 20px;
+    line-height: 1.55;
+}
+.mi-how li + li {
+    margin-top: 7px;
+}
+.mi-how li::marker {
+    color: var(--mi-muted);
+    font-variant-numeric: tabular-nums;
 }
 .mi-how p {
     font-size: 13px;
+    line-height: 1.5;
 }
 .mi-alert {
     border-radius: 14px;
@@ -1153,8 +1165,7 @@ body {
         gap: 13px;
     }
     .mi-detail-aside .mi-content-panel,
-    .mi-form,
-    .mi-how {
+    .mi-form {
         padding: 15px;
     }
     .mi-detail-hero {
