@@ -35,3 +35,7 @@ A worker is not required to browse an existing catalog. GitHub ingestion is disa
 ## Verification and release
 
 See [architecture](docs/ARCHITECTURE.md), [benchmarks](docs/BENCHMARKS.md), and [verification](docs/VERIFICATION.md). Provider and search tests live in `crates/`; fixture data is local for tests and never loaded by production migrations. Managed tracker sampling is optional; no DHT process or tracker service runs here.
+
+## Contributing and security
+
+See [Contributing](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). For private vulnerability reports, follow the [Security Policy](SECURITY.md).

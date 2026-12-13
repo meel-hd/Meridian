@@ -6,6 +6,7 @@ Verification is intentionally separated into compilation, transport-level provid
 - Run `npm run types:check` and `npm run build:ssr`; check initial HTML without JavaScript as well as JavaScript navigation.
 - The official Compose schema and Caddy configuration are checked separately from a full daemon-backed Docker launch.
 - Before a public release, verify Compose startup and rollback on a clean Linux host, then test real Turnstile and a moderator-approved license-compliant submission using synthetic metadata in an isolated staging catalog. Confirm contact and legal notices before opening submissions.
+- When the repository goes public, enable GitHub's private vulnerability reporting and verify that **Report a vulnerability** is available on the Security advisories page. See the [security policy](../SECURITY.md).
 - No model weights, public account sign-ups, seedboxes, deploys or repository publication are part of the local validation.
 
 ## Local verification on December 13, 2026
