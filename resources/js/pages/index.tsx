@@ -2,6 +2,7 @@ import '../../css/meridian.css';
 import { Link } from '@inertiajs/react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import HeroTerrain from '../components/HeroTerrain';
 import MeridianDocs from '../components/MeridianDocs';
 
 type Torrent = {
@@ -638,6 +639,7 @@ function Home({ models, publicLinks }: Props) {
     return (
         <>
             <section className="mi-hero">
+                <HeroTerrain />
                 <div className="mi-hero-in">
                     <p className="mi-hero-beta">
                         <strong className="mi-hero-beta-label">Beta</strong>
