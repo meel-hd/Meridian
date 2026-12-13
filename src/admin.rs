@@ -71,13 +71,34 @@ pub async fn logout(auth: Auth<User>, _: Authenticated<User>) -> laravel::Result
     Ok(Redirect::to("/admin/login"))
 }
 
+fn resident_memory_label(status: &str) -> Option<String> {
+    let rss = status.lines().find_map(|line| line.strip_prefix("VmRSS:"))?;
+    let mut fields = rss.split_whitespace();
+    let kib = fields.next()?.parse::<u64>().ok()?;
+    if fields.next()? != "kB" {
+        return None;
+    }
+    let mb = kib.saturating_mul(1024).saturating_add(500_000) / 1_000_000;
+    Some(format!("{mb} MB"))
+}
+
+fn scheduler_label(providers: &[Value]) -> &'static str {
+    if providers.iter().any(|provider| provider["due"] == true) {
+        "Due"
+    } else if providers.iter().any(|provider| provider["enabled"] == true) {
+        "Idle"
+    } else {
+        "Paused"
+    }
+}
+
 pub async fn dashboard(_: Authenticated<User>) -> laravel::Result<Page> {
     let pg = catalog::pool().map_err(fail)?;
     async fn records(pg: &sqlx::PgPool, query: &str) -> Result<Vec<Value>, sqlx::Error> {
         sqlx::query_scalar(query).fetch_all(pg).await
     }
     let (providers,pending,published,reports,audit,models,counts)=tokio::try_join!(
-        records(pg,"SELECT jsonb_build_object('id',provider,'name',provider,'frequency',frequency_seconds,'enabled',enabled,'status',CASE WHEN last_error IS NOT NULL THEN 'attention' WHEN enabled THEN 'enabled' ELSE 'paused' END,'detail',last_error,'created_at',last_success_at) FROM provider_state ORDER BY provider"),
+        records(pg,"SELECT jsonb_build_object('id',provider,'name',provider,'frequency',frequency_seconds,'enabled',enabled,'due',enabled AND next_run_at<=now(),'status',CASE WHEN last_error IS NOT NULL THEN 'attention' WHEN enabled THEN 'enabled' ELSE 'paused' END,'detail',last_error,'created_at',last_success_at) FROM provider_state ORDER BY provider"),
         records(pg,"SELECT jsonb_build_object('id',t.id::text,'title',t.name,'source_url',t.source_url,'license',t.license,'revision',r.revision,'state',t.state,'evidence',CASE WHEN t.metadata_matched THEN 'Names and sizes matched upstream metadata' ELSE 'No full names and sizes match confirmed' END,'created_at',t.created_at) FROM torrent_submissions t JOIN model_revisions r ON r.id=t.revision_id WHERE t.state='pending' ORDER BY t.id DESC LIMIT 100"),
         records(pg,"SELECT jsonb_build_object('id',id::text,'title',name,'url',source_url,'state',state,'created_at',created_at) FROM torrent_submissions WHERE state='approved' ORDER BY id DESC LIMIT 100"),
         records(pg,"SELECT jsonb_build_object('id',id::text,'title','Torrent #'||torrent_id,'reason',reason,'created_at',created_at) FROM torrent_reports WHERE NOT resolved ORDER BY id DESC LIMIT 100"),
@@ -90,10 +111,15 @@ pub async fn dashboard(_: Authenticated<User>) -> laravel::Result<Page> {
         .filter(|row| row["status"] == "attention")
         .cloned()
         .collect();
+    let scheduler = scheduler_label(&providers);
+    let memory = tokio::fs::read_to_string("/proc/self/status")
+        .await
+        .ok()
+        .and_then(|status| resident_memory_label(&status));
     Ok(page(
         "admin",
         "Administration",
-        json!({"admin":{"providers":providers,"jobs":jobs,"pending":pending,"published":published,"reports":reports,"audit":audit,"models":models,"counts":counts,"health":{"PostgreSQL":"reachable","Index workers":"see provider timestamps"}}}),
+        json!({"admin":{"providers":providers,"jobs":jobs,"pending":pending,"published":published,"reports":reports,"audit":audit,"models":models,"counts":counts,"health":{"database":"Healthy","scheduler":scheduler,"memory":memory}}}),
     ))
 }
 
@@ -174,4 +200,24 @@ pub async fn action(Authenticated(user): Authenticated<User>, Valid(form): Valid
         .map_err(fail)?;
     tx.commit().await.map_err(fail)?;
     Ok(Redirect::to("/admin").with("notice", "Change saved."))
+}
+
+
+#[cfg(test)]
+mod health_tests {
+    use super::*;
+
+    #[test]
+    fn memory_uses_resident_usage_and_does_not_guess() {
+        assert_eq!(resident_memory_label("VmSize: 99001 kB\nVmRSS: 80078 kB\n").as_deref(), Some("82 MB"));
+        assert_eq!(resident_memory_label("VmSize: 99001 kB\n"), None);
+        assert_eq!(resident_memory_label("VmRSS: 82 MB\n"), None);
+    }
+
+    #[test]
+    fn scheduler_reports_due_idle_and_paused_from_provider_schedules() {
+        assert_eq!(scheduler_label(&[json!({"enabled":true,"due":true})]), "Due");
+        assert_eq!(scheduler_label(&[json!({"enabled":true,"due":false})]), "Idle");
+        assert_eq!(scheduler_label(&[json!({"enabled":false,"due":false})]), "Paused");
+    }
 }

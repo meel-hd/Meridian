@@ -1,4 +1,4 @@
-/* Pure neutral palette; grouping comes from spacing and tonal surfaces. */
+/* Neutral surfaces with semantic color reserved for health metrics. */
 :root {
     color-scheme: light;
     --mi-bg: #fff;
@@ -15,6 +15,10 @@
     --mi-alert-bg: #e8e8e8;
     --mi-shadow: 0 14px 48px #0000000e;
     --mi-header: #fff;
+    --mi-control-border: #dedede;
+    --mi-health-good: #176c49;
+    --mi-health-warning: #8a530c;
+    --mi-health-metric: #285f95;
     --mi-radius: 26px;
 }
 :root[data-mi-theme='dark'] {
@@ -33,6 +37,10 @@
     --mi-alert-bg: #272727;
     --mi-shadow: 0 14px 48px #0006;
     --mi-header: #080808;
+    --mi-control-border: #303030;
+    --mi-health-good: #76d7a5;
+    --mi-health-warning: #edbf71;
+    --mi-health-metric: #8bbdf0;
 }
 body {
     margin: 0;
@@ -312,6 +320,7 @@ body {
     max-width: 780px;
     min-height: 59px;
     padding: 7px 7px 7px 16px;
+    border: 1px solid var(--mi-control-border);
     background: var(--mi-surface);
     border-radius: 999px;
     color: var(--mi-accent);
@@ -586,6 +595,17 @@ body {
     border-radius: 14px;
     padding: 8px 10px;
     background: var(--mi-surface);
+}
+.mi-root
+    :is(
+        .mi-filters input:not([type='hidden'], [type='checkbox'], [type='radio']),
+        .mi-filters select,
+        .mi-form input:not([type='hidden'], [type='checkbox'], [type='radio']),
+        .mi-form textarea,
+        .mi-admin-action input:not([type='hidden'], [type='checkbox'], [type='radio']),
+        .mi-admin-action select
+    ) {
+    border: 1px solid var(--mi-control-border);
 }
 .mi-filters select {
     min-width: 105px;
@@ -899,6 +919,49 @@ body {
 .mi-admin-facts dd {
     font-size: 22px;
     font-weight: 700;
+}
+.mi-health-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+    gap: 10px;
+}
+.mi-health-card {
+    min-width: 0;
+    padding: 13px 15px;
+    border-radius: 16px;
+    background: var(--mi-surface);
+    --mi-health-tone: var(--mi-muted);
+}
+.mi-health-card[data-tone='good'] {
+    --mi-health-tone: var(--mi-health-good);
+}
+.mi-health-card[data-tone='warning'] {
+    --mi-health-tone: var(--mi-health-warning);
+}
+.mi-health-card[data-tone='metric'] {
+    --mi-health-tone: var(--mi-health-metric);
+}
+.mi-health-card dt {
+    color: var(--mi-muted);
+    font-size: 13px;
+}
+.mi-health-card dd {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 4px;
+    color: var(--mi-health-tone);
+    font-size: 19px;
+    font-weight: 680;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+}
+.mi-health-card dd::before {
+    flex: 0 0 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    content: '';
 }
 .mi-admin-rows {
     display: grid;

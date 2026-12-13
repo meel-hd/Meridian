@@ -76,7 +76,7 @@ type AdminRow = {
 };
 type AdminData = {
     counts?: Record<string, number>;
-    health?: Record<string, string | number>;
+    health?: { database?: string; scheduler?: string; memory?: string | null };
     providers?: AdminRow[];
     jobs?: AdminRow[];
     pending?: AdminRow[];
@@ -1460,6 +1460,38 @@ function AdminAction({
         </form>
     );
 }
+function AdminHealth({ health }: { health: NonNullable<AdminData['health']> }) {
+    const cards = [
+        {
+            label: 'Database',
+            value: health.database,
+            tone: health.database === 'Healthy' ? 'good' : health.database ? 'warning' : 'muted',
+            detail: 'Database connectivity',
+        },
+        {
+            label: 'Scheduler',
+            value: health.scheduler,
+            tone: health.scheduler === 'Due' ? 'warning' : 'muted',
+            detail: 'Status based on provider schedules, not worker connectivity',
+        },
+        {
+            label: 'Memory',
+            value: health.memory,
+            tone: health.memory ? 'metric' : 'muted',
+            detail: 'Resident memory of the web process',
+        },
+    ] as const;
+    return (
+        <dl className="mi-health-cards" aria-label="System health">
+            {cards.map(({ label, value, tone, detail }) => (
+                <div key={label} className="mi-health-card" data-tone={tone} title={detail}>
+                    <dt>{label}</dt>
+                    <dd>{value || 'Unavailable'}</dd>
+                </div>
+            ))}
+        </dl>
+    );
+}
 function Admin({ admin = {}, csrfToken, ...p }: Props) {
     const groups: [string, string, AdminRow[] | undefined][] = [
         ['providers', 'Providers and schedules', admin.providers],
@@ -1502,15 +1534,7 @@ function Admin({ admin = {}, csrfToken, ...p }: Props) {
                                 <Fact key={l} label={l.replaceAll('_', ' ')} value={short(v)} />
                             ))}
                         </dl>
-                        {Object.keys(admin.health ?? {}).length > 0 ? (
-                            <dl className="mi-facts">
-                                {Object.entries(admin.health ?? {}).map(([l, v]) => (
-                                    <Fact key={l} label={l.replaceAll('_', ' ')} value={v} />
-                                ))}
-                            </dl>
-                        ) : (
-                            <p>Health metrics aren’t available.</p>
-                        )}
+                        {admin.health ? <AdminHealth health={admin.health} /> : <p>Health metrics aren’t available.</p>}
                     </section>
                     {groups.map(([key, label, items]) => (
                         <section id={key} className="mi-content-panel" key={key}>
