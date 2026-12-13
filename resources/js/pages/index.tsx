@@ -379,9 +379,8 @@ function Frame({ children, view, github }: { children: ReactNode; view: string; 
                         {[
                             ['/search', 'Explore'],
                             ['/trending', 'Trending'],
-                            ['/recent', 'Recently published'],
                             ['/about', 'About'],
-                            ['/docs', 'Docs & API'],
+                            ['/docs', 'Docs'],
                             ...(github ? [[github, 'GitHub']] : []),
                             ['/privacy', 'Privacy'],
                             ['/terms', 'Terms'],
