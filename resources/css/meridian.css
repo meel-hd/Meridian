@@ -8,7 +8,8 @@
     --mi-muted: #515151;
     --mi-faint: #646464;
     --mi-accent: #171717;
-    --mi-accent-strong: #383838;
+    --mi-primary-bg: #000;
+    --mi-primary-ink: #fff;
     --mi-accent-pale: #e9e9e9;
     --mi-on-accent: #fff;
     --mi-alert: #171717;
@@ -30,7 +31,8 @@
     --mi-muted: #b6b6b6;
     --mi-faint: #a4a4a4;
     --mi-accent: #f3f3f3;
-    --mi-accent-strong: #d9d9d9;
+    --mi-primary-bg: #fff;
+    --mi-primary-ink: #000;
     --mi-accent-pale: #272727;
     --mi-on-accent: #0b0b0b;
     --mi-alert: #f6f6f6;
@@ -241,12 +243,12 @@ body {
 }
 .mi-button-primary,
 .mi-root a.mi-button-primary {
-    background: var(--mi-accent);
-    color: var(--mi-on-accent);
+    background: var(--mi-primary-bg);
+    color: var(--mi-primary-ink);
 }
 .mi-button-primary:hover,
 .mi-root a.mi-button-primary:hover {
-    background: var(--mi-accent-strong);
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mi-primary-ink) 22%, transparent);
 }
 .mi-button:disabled {
     opacity: 0.62;
@@ -1426,12 +1428,13 @@ body {
     margin-top: 13px;
 }
 .mi-root .mi-landing-submit .mi-button-primary {
-    background: var(--mi-bg);
-    color: var(--mi-ink);
     margin-top: 22px;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--mi-bg) 50%, transparent);
 }
 .mi-root .mi-landing-submit .mi-button-primary:hover {
-    background: color-mix(in srgb, var(--mi-bg) 89%, var(--mi-ink));
+    box-shadow:
+        0 0 0 2px color-mix(in srgb, var(--mi-bg) 50%, transparent),
+        inset 0 0 0 2px color-mix(in srgb, var(--mi-primary-ink) 22%, transparent);
 }
 .mi-landing-submit :focus-visible {
     outline-color: var(--mi-bg);
