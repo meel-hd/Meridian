@@ -120,10 +120,33 @@ fn model_value(m: &ModelHit) -> Value {
     v["task"] = json!(m.tasks.first());
     v
 }
+/// Totals shown beneath the trending section on the landing page.
+async fn landing_stats() -> laravel::Result<Value> {
+    sqlx::query_scalar(
+        "SELECT jsonb_build_object(
+            'models',(SELECT count(*) FROM model_catalog WHERE available),
+            'torrents',(SELECT count(*) FROM torrent_submissions WHERE state='approved'))",
+    )
+    .fetch_one(catalog::pool().map_err(fail)?)
+    .await
+    .map_err(fail)
+}
+
 async fn search_page(view: &str, params: SearchParams, publisher: Option<String>) -> laravel::Result<Page> {
-    let results = search::search(catalog::pool().map_err(fail)?, &params)
-        .await
-        .map_err(search_error)?;
+    let (results, stats) = tokio::try_join!(
+        async {
+            search::search(catalog::pool().map_err(fail)?, &params)
+                .await
+                .map_err(search_error)
+        },
+        async {
+            if view == "home" {
+                landing_stats().await
+            } else {
+                Ok(Value::Null)
+            }
+        },
+    )?;
     let mut filters = serde_json::Map::new();
     if let Value::Object(obj) = serde_json::to_value(&params).unwrap_or_default() {
         for (key, v) in obj {
@@ -143,11 +166,11 @@ async fn search_page(view: &str, params: SearchParams, publisher: Option<String>
         "home" => "Open model search",
         _ => "Model search",
     };
-    Ok(page(
-        view,
-        title,
-        json!({"models":results.results.iter().map(model_value).collect::<Vec<_>>(),"query":params.q,"filters":filters,"next":results.next_cursor,"matchesLimited":results.matches_limited,"publisher":publisher}),
-    ))
+    let mut data = json!({"models":results.results.iter().map(model_value).collect::<Vec<_>>(),"query":params.q,"filters":filters,"next":results.next_cursor,"matchesLimited":results.matches_limited,"publisher":publisher});
+    if !stats.is_null() {
+        data["stats"] = stats;
+    }
+    Ok(page(view, title, data))
 }
 pub async fn home() -> laravel::Result<Page> {
     search_page(

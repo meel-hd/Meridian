@@ -313,6 +313,16 @@ body {
     line-height: 1.3;
     white-space: nowrap;
 }
+.mi-hero-stats strong {
+    color: var(--mi-ink);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+@media (max-width: 480px) {
+    .mi-hero p.mi-hero-beta {
+        white-space: normal;
+    }
+}
 .mi-hero-beta-label {
     color: var(--mi-ink);
     font-weight: 700;

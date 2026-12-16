@@ -99,6 +99,10 @@ type AdminData = {
     audit?: AdminRow[];
     models?: AdminRow[];
 };
+type IndexStats = {
+    models?: number;
+    torrents?: number;
+};
 type Props = {
     view?: string;
     docsGuide?: string;
@@ -109,6 +113,7 @@ type Props = {
     next?: string;
     matchesLimited?: boolean;
     publisher?: string;
+    stats?: IndexStats;
     turnstileKey?: string;
     admin?: AdminData;
     error?: string;
@@ -178,6 +183,12 @@ const short = (n?: number) =>
     typeof n === 'number' && Number.isFinite(n)
         ? new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n)
         : 'Unknown';
+const shortDown = (n?: number) => {
+    if (typeof n !== 'number' || !Number.isFinite(n)) return '—';
+    const tiers = ['K', 'M', 'B', 'T'];
+    const tier = Math.min(tiers.length, Math.floor(Math.log10(Math.max(n, 1)) / 3));
+    return tier === 0 ? Math.floor(n).toLocaleString('en') : `${Math.floor(n / 1000 ** tier)}${tiers[tier - 1]}`;
+};
 const bytes = (n?: number) =>
     typeof n === 'number' && Number.isFinite(n) && n >= 0
         ? n === 0
@@ -632,7 +643,7 @@ function Support({ donate, sponsor }: { donate?: string; sponsor?: string }) {
         </section>
     );
 }
-function Home({ models, publicLinks }: Props) {
+function Home({ models, publicLinks, stats }: Props) {
     const donate = external(publicLinks?.donate);
     const sponsor = external(publicLinks?.sponsor);
     const github = external(publicLinks?.github);
@@ -645,6 +656,14 @@ function Home({ models, publicLinks }: Props) {
                         <strong className="mi-hero-beta-label">Beta</strong>
                         {' · '}
                         <span>Bugs possible</span>
+                        {stats && (
+                            <span className="mi-hero-stats">
+                                <strong>{' | '}</strong>
+                                <strong>+{shortDown(stats.models)}</strong>
+                                {' models · '}
+                                {(stats.torrents ?? 0).toLocaleString('en')} torrents
+                            </span>
+                        )}
                     </p>
                     <h1>
                         Decentralized <em>search engine for open-weight AI</em>
