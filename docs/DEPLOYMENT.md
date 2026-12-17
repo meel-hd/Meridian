@@ -41,7 +41,7 @@ docker compose ps -a
 docker compose logs --tail 70 migrate
 ```
 
-The one-shot migration container applies the framework schema followed by catalog migrations. The app and indexing process wait for it to finish successfully. The application connects with a database-specific role, not the bootstrap superuser. Caddy waits for app readiness. The app container checks database readiness at `/healthz` and, when enabled, the loopback-only SSR process. `/up` is application liveness. The first public request requires DNS to have reached the VPS before Caddy can complete certificate issuance.
+The one-shot migration container applies the framework schema followed by catalog migrations. The app and indexing process wait for it to finish successfully. The application connects with a database-specific role, not the bootstrap superuser. Caddy waits for app readiness. The app container checks database readiness at `/healthz` and, when enabled, the loopback-only SSR process. The app registers `/up` as application liveness, but Caddy answers it with a `404` so liveness is never advertised publicly; Caddy's own health check uses `/healthz` and the container health check uses the loopback-only `:8081/health`. The first public request requires DNS to have reached the VPS before Caddy can complete certificate issuance.
 
 ## Initialize an administrator
 
