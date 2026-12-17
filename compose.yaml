@@ -148,6 +148,24 @@ services:
         cpus: ${WORKER_CPU_LIMIT:-0.5}
         pids_limit: 56
 
+    scheduler:
+        <<: *app-common
+        image: model-index-backend:${IMAGE_TAG:-local}
+        build: *backend-build
+        restart: unless-stopped
+        command: ['schedule:work']
+        environment:
+            <<: *app-environment
+            DB_MAX_CONNECTIONS: ${SCHEDULER_DB_MAX_CONNECTIONS:-3}
+            GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+        depends_on:
+            migrate:
+                condition: service_completed_successfully
+        networks: [database, egress]
+        mem_limit: ${SCHEDULER_MEMORY_LIMIT:-96m}
+        cpus: ${SCHEDULER_CPU_LIMIT:-0.25}
+        pids_limit: 40
+
     caddy:
         image: caddy:${CADDY_IMAGE_TAG:-2.10-alpine}
         restart: unless-stopped

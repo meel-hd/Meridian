@@ -35,7 +35,7 @@ fn bounded(s: &str, max: usize) -> String {
     s.chars().filter(|c| *c != '\0').take(max).collect()
 }
 
-fn format_of(path: &str) -> Option<String> {
+pub(crate) fn format_of(path: &str) -> Option<String> {
     let f = path.rsplit_once('.')?.1.to_ascii_lowercase();
     matches!(
         f.as_str(),
@@ -44,7 +44,7 @@ fn format_of(path: &str) -> Option<String> {
     .then_some(f)
 }
 
-fn quant_of(path: &str) -> Option<String> {
+pub(crate) fn quant_of(path: &str) -> Option<String> {
     let lower = path.to_ascii_lowercase();
     let tokens: Vec<_> = lower.split(['.', '-', '/']).collect();
     tokens
