@@ -666,7 +666,7 @@ function Home({ models, publicLinks, stats }: Props) {
                         )}
                     </p>
                     <h1>
-                        Decentralized <em>search engine for open-weight AI</em>
+                        Decentralized <em>index for open-weight AI</em>
                     </h1>
                     <p>
                         Find model weights across repositories and download them directly from publishers or from
@@ -1795,7 +1795,7 @@ const information: Record<string, { description: string; sections: [string, Reac
         sections: [
             [
                 'What it is',
-                'Meridian is a search engine for open-weight AI models. It brings model details, licenses, revisions, and download links from different repositories into one place. Where a community BitTorrent mirror is available, you can find it alongside the original source.',
+                'Meridian is an index and search engine for open-weight AI models. It brings model details, BitTorrent Mirrions, and download links from different repositories into one place.',
             ],
             [
                 'Why we built it',
