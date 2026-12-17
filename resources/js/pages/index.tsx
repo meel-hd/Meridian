@@ -654,14 +654,15 @@ function Home({ models, publicLinks, stats }: Props) {
                 <div className="mi-hero-in">
                     <p className="mi-hero-beta">
                         <strong className="mi-hero-beta-label">Beta</strong>
-                        {' · '}
+                        <strong>{'  ·  '}</strong>
                         <span>Bugs possible</span>
                         {stats && (
                             <span className="mi-hero-stats">
-                                <strong>{' | '}</strong>
+                                <strong>{'  ·  '}</strong>
                                 <strong>+{shortDown(stats.models)}</strong>
-                                {' models · '}
-                                {(stats.torrents ?? 0).toLocaleString('en')} torrents
+                                {' models'}
+                                <strong>{'  ·  '}</strong>
+                                {shortDown(stats.torrents ?? 0)} torrents
                             </span>
                         )}
                     </p>
